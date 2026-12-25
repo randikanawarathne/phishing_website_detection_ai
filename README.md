@@ -1,107 +1,51 @@
-# Phishing Website Detection System
+# Phishing Website Detection
 
-**Author:** Randika Nawarathne
+A learning project that classifies URLs as phishing or legitimate from the text of the URL alone. It includes a trained model, a FastAPI service, a Streamlit dashboard and a command-line tool.
 
-AI-powered system for detecting phishing websites using machine learning.
+> **Not for real security decisions.** The included model is trained on a small generated sample, not on real phishing data. It makes obvious mistakes on real URLs: for example, it flags `https://accounts.google.com/signin` as phishing.
 
-## Features
+## How it works
 
-- **URL-based feature extraction** - Analyze URL structure for phishing indicators
-- **Content-based features** - Extract features from webpage content (optional)
-- **Multiple ML models** - Gradient Boosting, Random Forest, Logistic Regression
-- **REST API** - FastAPI-based API for integration
-- **Web Interface** - Streamlit dashboard for easy use
+1. `src/feature_extraction.py` turns a URL into 20 numeric features, including length, subdomain count, digits, domain entropy, suspicious keywords, link shorteners and IP addresses used as hostnames.
+2. `src/phishing_detector.py` scales the features and trains a scikit-learn `GradientBoostingClassifier`.
+3. The API, dashboard and command-line tool load the saved model from `models/phishing_detector.pkl`.
 
-## Project Structure
+`src/content_features.py` is an experiment with features from page content. The model does not use it.
 
-```
-phishing_detection_project/
-├── data/                    # Dataset storage
-├── models/                  # Trained models
-├── src/
-│   ├── feature_extraction.py    # URL feature extraction
-│   ├── content_features.py       # Content-based features
-│   └── phishing_detector.py      # Main detection logic
-├── api.py                   # FastAPI application
-├── app.py                   # Streamlit dashboard
-├── requirements.txt         # Python dependencies
-└── README.md               # This file
-```
-
-## Installation
+## Install
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Usage
+scikit-learn is pinned because the saved model only loads reliably with the version that created it. If you change the version, retrain the model.
 
-### Train Model
-
-```bash
-python src/phishing_detector.py
-```
-
-### Run Web Dashboard
+## Use
 
 ```bash
-streamlit run app.py
+streamlit run app.py              # dashboard
+uvicorn api:app                   # API, with docs at http://localhost:8000/docs
+python src/phishing_detector.py   # retrain on the sample data
+python tests/test_features.py     # tests
 ```
 
-### Run API Server
+| Endpoint | Purpose |
+|---|---|
+| `POST /predict` | Classify one URL: `{"url": "https://example.com"}` |
+| `POST /batch_predict` | Classify a JSON list of URLs |
+| `GET /health` | Check that the model is loaded |
 
-```bash
-uvicorn api:app --reload
-```
+## Results
 
-### API Endpoints
+There is no meaningful accuracy figure yet. The training script builds 1,000 rows by repeating 20 base URLs with a changing number at the end. The same base URLs appear in both the training and test sets, so the near-perfect score it prints says nothing about real websites.
 
-- `POST /predict` - Predict if a URL is phishing
-- `POST /batch_predict` - Batch prediction for multiple URLs
-- `GET /health` - Health check
+## Next steps
 
-## Features Extracted
-
-### URL-based Features
-- URL length, hostname length, path length
-- Number of dots, hyphens, underscores
-- Special characters count
-- HTTPS presence
-- IP address detection
-- @ symbol presence
-- Double slash detection
-- Port number presence
-- Subdomain count
-- Suspicious keywords
-- URL shortener detection
-- Domain entropy
-
-## Model Performance
-
-The system uses Gradient Boosting Classifier with:
-- ~95% accuracy
-- High precision and recall
-- Fast inference time
-
-## Example Usage
-
-```python
-from src.phishing_detector import PhishingDetector
-
-detector = PhishingDetector()
-detector.load_model('models/phishing_detector.pkl')
-
-result = detector.predict('https://www.google.com')
-print(result)
-# {'url': 'https://www.google.com', 'is_phishing': False, 'confidence': 0.98, ...}
-```
-
-## Datasets
-
-For production use, consider these datasets:
-- [Phishing URLs Dataset - Kaggle](https://www.kaggle.com/datasets/shashwatwork/web-page-phishing-detection-dataset)
-- [UCI Phishing Websites Dataset](https://archive.ics.uci.edu/ml/datasets/Phishing+Websites)
+- Train on a public dataset of real URLs.
+- Keep each domain in only one of the training and test sets.
+- Compare Gradient Boosting with Random Forest and Logistic Regression.
+- Report precision, recall and F1 on the held-out domains.
 
 ## License
 
-MIT License
+MIT
